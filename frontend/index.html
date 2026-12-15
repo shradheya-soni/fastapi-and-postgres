@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Records — FastAPI &amp; PostgreSQL</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+          </svg>
+        </div>
+        <div>
+          <h1>Student Records</h1>
+          <p class="subtitle">Manage enrollments, GPAs, and academic standing</p>
+        </div>
+      </div>
+
+      <div class="header-stats" aria-label="Summary statistics">
+        <div class="stat-pill">
+          <span class="stat-label">Total</span>
+          <span class="stat-value" id="stat-total">—</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Avg GPA</span>
+          <span class="stat-value" id="stat-avg-gpa">—</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Grade A</span>
+          <span class="stat-value" id="stat-grade-a">—</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Form Card -->
+      <section class="card form-card" aria-labelledby="form-heading">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="form-heading">Add Student Record</h2>
+            <span class="mode-badge hidden" id="edit-mode-badge">Editing</span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm hidden" id="cancel-edit-btn">
+            Cancel Edit
+          </button>
+        </div>
+
+        <!-- Inline Form Error / Validation Alert -->
+        <div class="alert alert-error hidden" id="form-alert" role="alert">
+          <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <div class="alert-body" id="form-alert-message"></div>
+          <button type="button" class="alert-close" id="form-alert-close" aria-label="Dismiss error">&times;</button>
+        </div>
+
+        <form id="student-form" novalidate>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="student-id">
+                Student ID <span class="required-mark">*</span>
+              </label>
+              <input
+                type="number"
+                id="student-id"
+                name="id"
+                placeholder="e.g. 101"
+                step="1"
+                min="1"
+                required
+              />
+              <span class="field-hint" id="id-hint">Unique numeric ID</span>
+              <span class="field-error" id="error-id"></span>
+            </div>
+
+            <div class="form-group form-group-wide">
+              <label for="student-name">
+                Full Name <span class="required-mark">*</span>
+              </label>
+              <input
+                type="text"
+                id="student-name"
+                name="name"
+                placeholder="e.g. Alice Johnson"
+                minlength="2"
+                maxlength="50"
+                required
+              />
+              <span class="field-hint">2–50 characters, letters and spaces only</span>
+              <span class="field-error" id="error-name"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="student-age">
+                Age <span class="required-mark">*</span>
+              </label>
+              <input
+                type="number"
+                id="student-age"
+                name="age"
+                placeholder="e.g. 20"
+                step="1"
+                min="1"
+                max="100"
+                required
+              />
+              <span class="field-hint">1 to 100 years</span>
+              <span class="field-error" id="error-age"></span>
+            </div>
+
+            <div class="form-group">
+              <label for="student-gpa">
+                GPA <span class="required-mark">*</span>
+                <span class="grade-preview hidden" id="gpa-grade-preview">Grade: —</span>
+              </label>
+              <input
+                type="number"
+                id="student-gpa"
+                name="gpa"
+                placeholder="e.g. 8.75"
+                step="0.01"
+                min="0.01"
+                max="10"
+                required
+              />
+              <span class="field-hint">Scale 0.01 – 10.00</span>
+              <span class="field-error" id="error-gpa"></span>
+            </div>
+
+            <div class="form-group form-group-wide">
+              <label for="student-email">
+                Email Address <span class="required-mark">*</span>
+              </label>
+              <input
+                type="email"
+                id="student-email"
+                name="email"
+                placeholder="e.g. alice@university.edu"
+                required
+              />
+              <span class="field-hint">Must be unique across students</span>
+              <span class="field-error" id="error-email"></span>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="reset-form-btn">
+              Clear
+            </button>
+            <button type="submit" class="btn btn-primary" id="submit-btn">
+              <span class="btn-spinner hidden" id="submit-spinner" aria-hidden="true"></span>
+              <span id="submit-btn-text">Add Student</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Records Table Card -->
+      <section class="card table-card" aria-labelledby="table-heading">
+        <div class="card-header table-card-header">
+          <div class="card-title-group">
+            <h2 id="table-heading">All Students</h2>
+            <span class="count-badge" id="filtered-count-badge">0 records</span>
+          </div>
+
+          <div class="table-controls">
+            <div class="search-box">
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="search"
+                id="search-input"
+                placeholder="Search by ID, name, email, or age..."
+                aria-label="Search students"
+              />
+            </div>
+
+            <select id="grade-filter" aria-label="Filter by grade">
+              <option value="all">All Grades</option>
+              <option value="A">Grade A (9.0+)</option>
+              <option value="B">Grade B (8.0–8.99)</option>
+              <option value="C">Grade C (7.0–7.99)</option>
+              <option value="D">Grade D (6.0–6.99)</option>
+              <option value="F">Grade F (&lt; 6.0)</option>
+            </select>
+
+            <select id="sort-select" aria-label="Sort records">
+              <option value="id:asc">Sort: ID (Asc)</option>
+              <option value="id:desc">Sort: ID (Desc)</option>
+              <option value="name:asc">Sort: Name (A–Z)</option>
+              <option value="name:desc">Sort: Name (Z–A)</option>
+              <option value="gpa:desc">Sort: GPA (High–Low)</option>
+              <option value="gpa:asc">Sort: GPA (Low–High)</option>
+              <option value="age:asc">Sort: Age (Low–High)</option>
+              <option value="age:desc">Sort: Age (High–Low)</option>
+            </select>
+
+            <button type="button" class="btn btn-secondary btn-icon" id="refresh-btn" title="Refresh records">
+              <svg id="refresh-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10" />
+                <polyline points="1 20 1 14 7 14" />
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+              </svg>
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Table Error Banner -->
+        <div class="alert alert-error hidden" id="table-alert" role="alert">
+          <svg class="alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </svg>
+          <div class="alert-body" id="table-alert-message"></div>
+          <button type="button" class="btn btn-sm btn-secondary" id="retry-fetch-btn">Retry</button>
+        </div>
+
+        <!-- Loading State -->
+        <div class="loading-state hidden" id="table-loading" aria-live="polite">
+          <div class="spinner-lg" aria-hidden="true"></div>
+          <p>Loading student records...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div class="empty-state hidden" id="table-empty">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </div>
+          <h3 id="empty-title">No student records found</h3>
+          <p id="empty-subtitle">Add your first student using the form above.</p>
+        </div>
+
+        <!-- Responsive Data Table -->
+        <div class="table-wrapper" id="table-wrapper">
+          <table class="students-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Age</th>
+                <th>GPA</th>
+                <th>Grade</th>
+                <th>Email</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="students-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="delete-modal-title">Delete Student Record</h3>
+        <button type="button" class="alert-close" id="delete-modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <p class="modal-body" id="delete-modal-message">
+        Are you sure you want to delete this student? This action cannot be undone.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="delete-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-danger" id="delete-confirm-btn">
+          <span class="btn-spinner hidden" id="delete-spinner" aria-hidden="true"></span>
+          <span id="delete-confirm-text">Delete</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

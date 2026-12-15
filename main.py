@@ -107,7 +107,9 @@ def get_db():
 
 #step 8 : creater the fastapi app
 
-from fastapi import FastAPI,Path,Depends,Query
+from fastapi import FastAPI,Path,Depends,Query,HTTPException
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import IntegrityError
 app = FastAPI()
 
 from fastapi.middleware.cors import CORSMiddleware
@@ -241,3 +243,7 @@ def get_all(
         "total_students": total_students,
         "students" : students
     }
+
+
+FRONTEND_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend")
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
