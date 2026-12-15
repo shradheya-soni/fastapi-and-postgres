@@ -110,6 +110,13 @@ def get_db():
 from fastapi import FastAPI,Path,Depends,Query
 app = FastAPI()
 
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(
+     CORSMiddleware,
+     allow_origins = ["*"],
+     allow_methods = ["*"],
+     allow_headers = ["*"],
+)
 #step 9 : create get endpoint
 from sqlalchemy.orm import Session
 
